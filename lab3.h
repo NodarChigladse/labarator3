@@ -12,5 +12,6 @@ void Push(Elem **Top, int val);
 int Pop(Elem **Top, int *val);
 void Print(Elem *Top);
 void SortInsertion(Elem **Top);
+void SortMerge(Elem **Top);
 
 #endif 

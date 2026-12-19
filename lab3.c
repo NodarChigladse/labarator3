@@ -68,3 +68,84 @@ void SortInsertion(Elem **Top) {
 
     *Top = sorted;
 }
+
+void Split(Elem *source, Elem **front, Elem **back) {
+    Elem *middle = source;
+    Elem *current = source->link;
+
+    while (current != NULL) {
+        current = current->link;
+
+        if (current != NULL) {
+            middle = middle->link;
+            current = current->link;
+        }
+    }
+
+    *front = source;
+    *back = middle->link;
+    middle->link = NULL;
+}
+
+Elem *Merge(Elem *first, Elem *second) {
+    Elem temporary;
+    Elem *last = &temporary;
+
+    temporary.link = NULL;
+
+    while (first != NULL && second != NULL) {
+        if (first->inf <= second->inf) {
+            last->link = first;
+            first = first->link;
+        } else {
+            last->link = second;
+            second = second->link;
+        }
+
+        last = last->link;
+    }
+
+    if (first != NULL) {
+        last->link = first;
+    } else {
+        last->link = second;
+    }
+
+    return temporary.link;
+}
+
+Elem *MergeSort(Elem *head) {
+    if (head == NULL || head->link == NULL) {
+        return head;
+    }
+
+    if (head->link->link == NULL) {
+        if (head->inf <= head->link->inf) {
+            return head;
+        }
+
+        Elem *second = head->link;
+        second->link = head;
+        head->link = NULL;
+
+        return second;
+    }
+
+    Elem *firstPart;
+    Elem *secondPart;
+
+    Split(head, &firstPart, &secondPart);
+
+    firstPart = MergeSort(firstPart);
+    secondPart = MergeSort(secondPart);
+
+    return Merge(firstPart, secondPart);
+}
+
+void SortMerge(Elem **Top) {
+    if (Top == NULL) {
+        return;
+    }
+
+    *Top = MergeSort(*Top);
+}
