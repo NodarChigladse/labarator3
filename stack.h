@@ -1,7 +1,5 @@
-#ifndef LAB3_H
-#define LAB3_H
-
-
+#ifndef STACK_H
+#define STACK_H
 
 typedef struct elem {
     int inf;
@@ -10,8 +8,6 @@ typedef struct elem {
 
 void Push(Elem **Top, int val);
 int Pop(Elem **Top, int *val);
-void Print(Elem *Top);
-void SortInsertion(Elem **Top);
-void SortMerge(Elem **Top);
+char Print(Elem *Top);
 
-#endif 
+#endif
