@@ -2,30 +2,28 @@
 
 void SortInsertion(Elem **Top) {
     Elem *sorted = NULL;
-    Elem *p;
-    Elem *next;
-    Elem *q;
+    int current, val, count;
 
-    p = *Top;
+    while (Pop(Top, &current) == 1) {
+        count = 0;
 
-    while (p != NULL) {
-        next = p->link;
-
-        if (sorted == NULL || p->inf < sorted->inf) {
-            p->link = sorted;
-            sorted = p;
-        } else {
-            q = sorted;
-
-            while (q->link != NULL && q->link->inf <= p->inf) {
-                q = q->link;
+        while (Pop(&sorted, &val) == 1) {
+            if (val < current) {
+                Push(Top, val);
+                count++;
+            } else {
+                Push(&sorted, val);
+                break;
             }
-
-            p->link = q->link;
-            q->link = p;
         }
 
-        p = next;
+        Push(&sorted, current);
+
+        while (count > 0) {
+            Pop(Top, &val);
+            Push(&sorted, val);
+            count--;
+        }
     }
 
     *Top = sorted;
