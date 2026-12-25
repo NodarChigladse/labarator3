@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <locale.h>
+#include <windows.h>
 #include "stack.h"
 #include "sort.h"
 
@@ -25,7 +27,6 @@ int ReadChoice() {
 
     return buf[0] - '0';
 }
-
 
 int ReadSequence(FILE *stream, Elem **Top) {
     Elem *temp = NULL;
@@ -60,7 +61,7 @@ int ReadSequence(FILE *stream, Elem **Top) {
             while (Pop(&temp, &val) == 1) {
             }
 
-            return 0;
+            return 1;
         }
 
         if (sign == -1) {
@@ -80,7 +81,7 @@ int ReadSequence(FILE *stream, Elem **Top) {
                 while (Pop(&temp, &val) == 1) {
                 }
 
-                return 0;
+                return 1;
             }
 
             number = number * 10 + (ch - '0');
@@ -96,7 +97,7 @@ int ReadSequence(FILE *stream, Elem **Top) {
             while (Pop(&temp, &val) == 1) {
             }
 
-            return 0;
+            return 1;
         }
 
         if (sign == -1) {
@@ -118,14 +119,14 @@ int ReadSequence(FILE *stream, Elem **Top) {
     }
 
     if (count == 0) {
-        return 0;
+        return 1;
     }
 
     while (Pop(&temp, &val) == 1) {
         Push(Top, val);
     }
 
-    return 1;
+    return 0;
 }
 
 char *StackToString(Elem *Top) {
@@ -175,7 +176,7 @@ void ShowSavedFile(char *filename) {
     file = fopen(filename, "r");
 
     if (file == NULL) {
-        printf("РќРµ СѓРґР°Р»РѕСЃСЊ РѕС‚РєСЂС‹С‚СЊ С„Р°Р№Р» %s\n", filename);
+        printf("Не удалось открыть файл %s\n", filename);
         return;
     }
 
@@ -184,18 +185,23 @@ void ShowSavedFile(char *filename) {
     }
 
     if (ferror(file)) {
-        printf("\nРћС€РёР±РєР° РїСЂРё С‡С‚РµРЅРёРё С„Р°Р№Р»Р°.\n");
+        printf("\nОшибка при чтении файла.\n");
     }
 
     fclose(file);
 }
 
 int main(int argc, char *argv[]) {
+    setlocale(LC_ALL, "Russian");
+
     Elem *Top = NULL;
     int choice, val;
     char *original;
     char *sorted;
     FILE *file;
+
+    LARGE_INTEGER frequency, start_time, end_time;
+    double sort_time;
 
     if (argc == 3 && strcmp(argv[1], "--file") == 0) {
         ShowSavedFile(argv[2]);
@@ -203,22 +209,27 @@ int main(int argc, char *argv[]) {
     }
 
     if (argc != 1) {
-        printf("РСЃРїРѕР»СЊР·РѕРІР°РЅРёРµ: program РёР»Рё program --file РёРјСЏ_С„Р°Р№Р»Р°\n");
+        printf("Использование: program или program --file имя_файла\n");
+        return 1;
+    }
+
+    if (!QueryPerformanceFrequency(&frequency)) {
+        printf("Ошибка инициализации таймера.\n");
         return 1;
     }
 
     while (1) {
-        printf("\nР’С‹Р±РµСЂРёС‚Рµ СЃРѕСЂС‚РёСЂРѕРІРєСѓ:\n");
-        printf("1 - РЎРѕСЂС‚РёСЂРѕРІРєР° РІСЃС‚Р°РІРєР°РјРё\n");
-        printf("2 - РЎРѕСЂС‚РёСЂРѕРІРєР° СЃР»РёСЏРЅРёРµРј\n");
-        printf("0 - Р’С‹С…РѕРґ\n");
-        printf("Р’Р°С€ РІС‹Р±РѕСЂ: ");
+        printf("\nВыберите сортировку:\n");
+        printf("1 - Сортировка вставками\n");
+        printf("2 - Сортировка слиянием\n");
+        printf("0 - Выход\n");
+        printf("Ваш выбор: ");
         fflush(stdout);
 
         choice = ReadChoice();
 
         if (choice == -1) {
-            printf("РќРµРІРµСЂРЅС‹Р№ РІРІРѕРґ.\n");
+            printf("Неверный ввод.\n");
             continue;
         }
 
@@ -226,17 +237,17 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        printf("Р’РІРµРґРёС‚Рµ РїРѕСЃР»РµРґРѕРІР°С‚РµР»СЊРЅРѕСЃС‚СЊ С†РµР»С‹С… С‡РёСЃРµР» С‡РµСЂРµР· РїСЂРѕР±РµР»:\n");
+        printf("Введите последовательность целых чисел через пробел:\n");
 
-        if (ReadSequence(stdin, &Top) == 0) {
-            printf("РћС€РёР±РєР° РІРІРѕРґР° РїРѕСЃР»РµРґРѕРІР°С‚РµР»СЊРЅРѕСЃС‚Рё.\n");
+        if (ReadSequence(stdin, &Top) == 1) {
+            printf("Ошибка ввода последовательности.\n");
             continue;
         }
 
         original = StackToString(Top);
 
         if (original == NULL) {
-            printf("РћС€РёР±РєР° РІС‹РґРµР»РµРЅРёСЏ РїР°РјСЏС‚Рё.\n");
+            printf("Ошибка выделения памяти.\n");
 
             while (Pop(&Top, &val) == 1) {
             }
@@ -244,16 +255,25 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
+        QueryPerformanceCounter(&start_time);
+
         if (choice == 1) {
             SortInsertion(&Top);
         } else {
             MergeSort(&Top);
         }
 
+        QueryPerformanceCounter(&end_time);
+
+        sort_time = (double)(end_time.QuadPart - start_time.QuadPart)
+                    * 1000000.0 / frequency.QuadPart;
+
+        printf("Time: %.6f мкс\n", sort_time);
+
         sorted = StackToString(Top);
 
         if (sorted == NULL) {
-            printf("РћС€РёР±РєР° РІС‹РґРµР»РµРЅРёСЏ РїР°РјСЏС‚Рё.\n");
+            printf("Ошибка выделения памяти.\n");
 
             free(original);
 
@@ -263,21 +283,21 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
-        printf("\nРСЃС…РѕРґРЅС‹Р№ СЂСЏРґ: %s\n", original);
-        printf("РћС‚СЃРѕСЂС‚РёСЂРѕРІР°РЅРЅС‹Р№ СЂСЏРґ: %s\n", sorted);
+        printf("\nИсходный ряд: %s\n", original);
+        printf("Отсортированный ряд: %s\n", sorted);
 
         file = fopen("result.txt", "w");
 
         if (file == NULL) {
-            printf("РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕР·РґР°С‚СЊ С„Р°Р№Р» result.txt\n");
+            printf("Не удалось создать файл result.txt\n");
         } else {
-            fprintf(file, "РСЃС…РѕРґРЅС‹Р№ СЂСЏРґ:\n%s\n", original);
-            fprintf(file, "РћС‚СЃРѕСЂС‚РёСЂРѕРІР°РЅРЅС‹Р№ СЂСЏРґ:\n%s\n", sorted);
+            fprintf(file, "Исходный ряд:\n%s\n", original);
+            fprintf(file, "Отсортированный ряд:\n%s\n", sorted);
 
             if (fclose(file) != 0) {
-                printf("РћС€РёР±РєР° РїСЂРё Р·Р°РєСЂС‹С‚РёРё С„Р°Р№Р»Р°.\n");
+                printf("Ошибка при закрытии файла.\n");
             } else {
-                printf("Р РµР·СѓР»СЊС‚Р°С‚ СЃРѕС…СЂР°РЅРµРЅ РІ result.txt\n");
+                printf("Результат сохранен в result.txt\n");
             }
         }
 

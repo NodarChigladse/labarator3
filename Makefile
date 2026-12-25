@@ -1,4 +1,4 @@
-.PHONY: all run clean
+.PHONY: all run 	
 
 all: lab3.exe
 lab3.exe: main.o stack.o sort.o
@@ -11,5 +11,3 @@ sort.o: sort.c sort.h stack.h
 	gcc -c sort.c -o sort.o
 run: lab3.exe
 	./lab3.exe
-clean:
-	rm -f main.o stack.o sort.o lab3.exe
