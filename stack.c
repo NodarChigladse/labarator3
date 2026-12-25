@@ -14,7 +14,7 @@ void Push(Elem **Top, int val) {
     *Top = p;
 }
 
-void Pop(Elem **Top, int *val) {
+int Pop(Elem **Top, int *val) {
     if(*Top == NULL) {
         return 0;
     }
