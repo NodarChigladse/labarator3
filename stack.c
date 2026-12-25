@@ -28,7 +28,7 @@ void Pop(Elem **Top, int *val) {
     return 1;
 }
 
-char Print(Elem *Top) {
+void Print(Elem *Top) {
     Elem *p = Top;
 
     while (p != NULL) {

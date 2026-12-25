@@ -8,6 +8,6 @@ typedef struct elem {
 
 void Push(Elem **Top, int val);
 int Pop(Elem **Top, int *val);
-char Print(Elem *Top);
+void Print(Elem *Top);
 
 #endif
