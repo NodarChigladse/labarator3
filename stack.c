@@ -19,6 +19,9 @@ int Pop(Elem **Top, int *val) {
         return 0;
     }
 
+
+    
+
     Elem *p = *Top;
     *val = p->inf;
     *Top = p->link;
@@ -27,17 +30,3 @@ int Pop(Elem **Top, int *val) {
 
     return 1;
 }
-
-void Print(Elem *Top) {
-    Elem *p = Top;
-
-    while (p != NULL) {
-        printf("%d ", p->inf);
-        p = p->link;
-    }
-
-    printf("\n");
-}
-
-///принт лучше токок в мейне типо принтом зздесь возврашать чисто и в принте лучше возравшать строку и тпио так улчше 
-//еще в  в сортировке нельяз бегать по линкам можно поуклчать следушее только pop и так далее .

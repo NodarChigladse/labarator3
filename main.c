@@ -306,6 +306,8 @@ int main(int argc, char *argv[]) {
 
         while (Pop(&Top, &val) == 1) {
         }
+
+        
     }
 
     return 0;
