@@ -5,6 +5,28 @@
 #include "stack.h"
 #include "sort.h"
 
+int ReadChoice() {
+    char buf[64];
+    int c;
+
+    if (fgets(buf, sizeof(buf), stdin) == NULL) {
+        return -1;
+    }
+
+    if (strchr(buf, '\n') == NULL) {
+        while ((c = getchar()) != '\n' && c != EOF) {
+        }
+        return -1;
+    }
+
+    if (buf[1] != '\n' || buf[0] < '0' || buf[0] > '2') {
+        return -1;
+    }
+
+    return buf[0] - '0';
+}
+
+
 int ReadSequence(FILE *stream, Elem **Top) {
     Elem *temp = NULL;
     int ch, sign, val, count = 0;
@@ -185,88 +207,85 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    printf("Выберите сортировку:\n");
-    printf("1 - Сортировка вставками\n");
-    printf("2 - Сортировка слиянием\n");
-    printf("Ваш выбор: ");
+    while (1) {
+        printf("\nВыберите сортировку:\n");
+        printf("1 - Сортировка вставками\n");
+        printf("2 - Сортировка слиянием\n");
+        printf("0 - Выход\n");
+        printf("Ваш выбор: ");
+        fflush(stdout);
 
-    choice = getchar();
+        choice = ReadChoice();
 
-    while (getchar() != '\n' && !feof(stdin)) {
-    }
-
-    if (choice != '1' && choice != '2') {
-        printf("Неверный выбор.\n");
-        return 1;
-    }
-
-    printf("Введите последовательность целых чисел через пробел:\n");
-
-    if (ReadSequence(stdin, &Top) == 0) {
-        printf("Ошибка ввода последовательности.\n");
-        return 1;
-    }
-
-    original = StackToString(Top);
-
-    if (original == NULL) {
-        printf("Ошибка выделения памяти.\n");
-
-        while (Pop(&Top, &val) == 1) {
+        if (choice == -1) {
+            printf("Неверный ввод.\n");
+            continue;
         }
 
-        return 1;
-    }
-
-    if (choice == '1') {
-        SortInsertion(&Top);
-    } else {
-        MergeSort(&Top);
-    }
-
-    sorted = StackToString(Top);
-
-    if (sorted == NULL) {
-        printf("Ошибка выделения памяти.\n");
-
-        free(original);
-
-        while (Pop(&Top, &val) == 1) {
+        if (choice == 0) {
+            break;
         }
 
-        return 1;
-    }
+        printf("Введите последовательность целых чисел через пробел:\n");
 
-    printf("\nИсходный ряд: %s\n", original);
-    printf("Отсортированный ряд: %s\n", sorted);
+        if (ReadSequence(stdin, &Top) == 0) {
+            printf("Ошибка ввода последовательности.\n");
+            continue;
+        }
 
-    file = fopen("result.txt", "w");
+        original = StackToString(Top);
 
-    if (file == NULL) {
-        printf("Не удалось создать файл result.txt\n");
+        if (original == NULL) {
+            printf("Ошибка выделения памяти.\n");
+
+            while (Pop(&Top, &val) == 1) {
+            }
+
+            continue;
+        }
+
+        if (choice == 1) {
+            SortInsertion(&Top);
+        } else {
+            MergeSort(&Top);
+        }
+
+        sorted = StackToString(Top);
+
+        if (sorted == NULL) {
+            printf("Ошибка выделения памяти.\n");
+
+            free(original);
+
+            while (Pop(&Top, &val) == 1) {
+            }
+
+            continue;
+        }
+
+        printf("\nИсходный ряд: %s\n", original);
+        printf("Отсортированный ряд: %s\n", sorted);
+
+        file = fopen("result.txt", "w");
+
+        if (file == NULL) {
+            printf("Не удалось создать файл result.txt\n");
+        } else {
+            fprintf(file, "Исходный ряд:\n%s\n", original);
+            fprintf(file, "Отсортированный ряд:\n%s\n", sorted);
+
+            if (fclose(file) != 0) {
+                printf("Ошибка при закрытии файла.\n");
+            } else {
+                printf("Результат сохранен в result.txt\n");
+            }
+        }
 
         free(original);
         free(sorted);
 
         while (Pop(&Top, &val) == 1) {
         }
-
-        return 1;
-    }
-
-    fprintf(file, "Исходный ряд:\n%s\n", original);
-    fprintf(file, "Отсортированный ряд:\n%s\n", sorted);
-
-    if (fclose(file) != 0) {
-        printf("Ошибка при закрытии файла.\n");
-    } else {
-        printf("\nРезультат сохранен в result.txt\n");
-    }
-
-    free(original);
-    free(sorted);
-
-    while (Pop(&Top, &val) == 1) {
     }
 
     return 0;
