@@ -3,40 +3,66 @@
 #include <string.h>
 #include <limits.h>
 #include <locale.h>
-#include <windows.h>
+#include "timer.h"
 #include "stack.h"
 #include "sort.h"
 
 int ReadChoice() {
-    char buf[64];
-    int c;
+    char *buf;
+    char *temp;
+    int ch, choice, length = 0;
 
-    if (fgets(buf, sizeof(buf), stdin) == NULL) {
+    buf = (char *)malloc(1);
+
+    if (buf == NULL) {
         return -1;
     }
 
-    if (strchr(buf, '\n') == NULL) {
-        while ((c = getchar()) != '\n' && c != EOF) {
+    while ((ch = fgetc(stdin)) != '\n' && ch != EOF) {
+        temp = (char *)realloc(buf, length + 2);
+
+        if (temp == NULL) {
+            while ((ch = fgetc(stdin)) != '\n' && ch != EOF) {
+            }
+
+            free(buf);
+            return -1;
         }
+
+        buf = temp;
+        buf[length] = (char)ch;
+        length++;
+    }
+
+    if (length == 0 && ch == EOF) {
+        free(buf);
+        return 0;
+    }
+
+    buf[length] = '\0';
+
+    if (length != 1 || buf[0] < '0' || buf[0] > '2') {
+        free(buf);
         return -1;
     }
 
-    if (buf[1] != '\n' || buf[0] < '0' || buf[0] > '2') {
-        return -1;
-    }
+    choice = buf[0] - '0';
 
-    return buf[0] - '0';
+    free(buf);
+
+    return choice;
 }
 
 int ReadSequence(FILE *stream, Elem **Top) {
     Elem *temp = NULL;
+    Elem *old;
     int ch, sign, val, count = 0;
     unsigned long long number, limit;
 
     while (1) {
         ch = fgetc(stream);
 
-        while (ch == ' ' || ch == '\t' || ch == '\r') {
+        while (ch == ' ' || ch == '\t') {
             ch = fgetc(stream);
         }
 
@@ -81,15 +107,14 @@ int ReadSequence(FILE *stream, Elem **Top) {
                 while (Pop(&temp, &val) == 1) {
                 }
 
-                return 1;
+                return 2;
             }
 
             number = number * 10 + (ch - '0');
             ch = fgetc(stream);
         }
 
-        if (ch != ' ' && ch != '\t' && ch != '\r' &&
-            ch != '\n' && ch != EOF) {
+        if (ch != ' ' && ch != '\t' && ch != '\n' && ch != EOF) {
             while (ch != '\n' && ch != EOF) {
                 ch = fgetc(stream);
             }
@@ -110,7 +135,20 @@ int ReadSequence(FILE *stream, Elem **Top) {
             val = (int)number;
         }
 
+        old = temp;
         Push(&temp, val);
+
+        if (temp == old) {
+            while (ch != '\n' && ch != EOF) {
+                ch = fgetc(stream);
+            }
+
+            while (Pop(&temp, &val) == 1) {
+            }
+
+            return 1;
+        }
+
         count++;
 
         if (ch == '\n' || ch == EOF) {
@@ -123,128 +161,190 @@ int ReadSequence(FILE *stream, Elem **Top) {
     }
 
     while (Pop(&temp, &val) == 1) {
+        old = *Top;
         Push(Top, val);
+
+        if (*Top == old) {
+            while (Pop(&temp, &val) == 1) {
+            }
+
+            while (Pop(Top, &val) == 1) {
+            }
+
+            return 1;
+        }
     }
 
     return 0;
 }
 
-char *StackToString(Elem *Top) {
-    Elem *p = Top;
+char *StackToString(Elem **Top) {
+    Elem *temp = NULL;
+    Elem *old;
+    char *result;
     int length = 1;
-    int pos = 0;
-    int size;
-    char *str;
+    int position = 0;
+    int written;
+    int val;
+    int error = 0;
 
-    while (p != NULL) {
-        size = snprintf(NULL, 0, "%d", p->inf);
+    while (Pop(Top, &val) == 1) {
+        old = temp;
+        Push(&temp, val);
 
-        if (size < 0) {
-            return NULL;
+        if (temp == old) {
+            error = 1;
+            break;
         }
 
-        length += size + 1;
-        p = p->link;
+        written = snprintf(NULL, 0, "%d ", val);
+
+        if (written < 0 || length > INT_MAX - written) {
+            error = 1;
+        } else {
+            length += written;
+        }
     }
 
-    str = (char *)malloc(length);
+    while (Pop(&temp, &val) == 1) {
+        old = *Top;
+        Push(Top, val);
 
-    if (str == NULL) {
+        if (*Top == old) {
+            error = 1;
+            break;
+        }
+    }
+
+    if (error == 1) {
         return NULL;
     }
 
-    p = Top;
+    result = (char *)malloc(length);
 
-    while (p != NULL) {
-        if (pos > 0) {
-            str[pos++] = ' ';
-        }
-
-        pos += sprintf(str + pos, "%d", p->inf);
-        p = p->link;
+    if (result == NULL) {
+        return NULL;
     }
 
-    str[pos] = '\0';
+    while (Pop(Top, &val) == 1) {
+        written = snprintf(result + position, length - position, "%d ", val);
 
-    return str;
+        if (written < 0) {
+            error = 1;
+        } else {
+            position += written;
+        }
+
+        old = temp;
+        Push(&temp, val);
+
+        if (temp == old) {
+            error = 1;
+            break;
+        }
+    }
+
+    while (Pop(&temp, &val) == 1) {
+        old = *Top;
+        Push(Top, val);
+
+        if (*Top == old) {
+            error = 1;
+            break;
+        }
+    }
+
+    if (error == 1) {
+        free(result);
+        return NULL;
+    }
+
+    if (position > 0) {
+        result[position - 1] = '\0';
+    } else {
+        result[0] = '\0';
+    }
+
+    return result;
 }
 
-void ShowSavedFile(char *filename) {
+int ShowSavedFile(char *filename) {
     FILE *file;
     int ch;
 
     file = fopen(filename, "r");
 
     if (file == NULL) {
-        printf("Не удалось открыть файл %s\n", filename);
-        return;
+        printf("Не удалось открыть файл %s.\n", filename);
+        return 1;
     }
 
     while ((ch = fgetc(file)) != EOF) {
         putchar(ch);
     }
 
-    if (ferror(file)) {
-        printf("\nОшибка при чтении файла.\n");
-    }
-
     fclose(file);
+    return 0;
 }
 
 int main(int argc, char *argv[]) {
-    setlocale(LC_ALL, "Russian");
-
     Elem *Top = NULL;
-    int choice, val;
     char *original;
     char *sorted;
     FILE *file;
+    int choice, result, val;
+    double start, time;
 
-    LARGE_INTEGER frequency, start_time, end_time;
-    double sort_time;
+    setlocale(LC_ALL, "Russian");
 
-    if (argc == 3 && strcmp(argv[1], "--file") == 0) {
-        ShowSavedFile(argv[2]);
-        return 0;
-    }
+    if (argc > 1) {
+        if (argc != 3 || strcmp(argv[1], "--file") != 0) {
+            printf("Неверные аргументы командной строки.\n");
+            return 1;
+        }
 
-    if (argc != 1) {
-        printf("Использование: program или program --file имя_файла\n");
-        return 1;
-    }
+        char *extension = strrchr(argv[2], '.');
 
-    if (!QueryPerformanceFrequency(&frequency)) {
-        printf("Ошибка инициализации таймера.\n");
-        return 1;
+        if (extension == NULL || strcmp(extension, ".txt") != 0) {
+            printf("Файл должен иметь расширение .txt.\n");
+            return 1;
+        }
+
+        return ShowSavedFile(argv[2]);
     }
 
     while (1) {
-        printf("\nВыберите сортировку:\n");
-        printf("1 - Сортировка вставками\n");
-        printf("2 - Сортировка слиянием\n");
-        printf("0 - Выход\n");
-        printf("Ваш выбор: ");
-        fflush(stdout);
+        printf("\n1. Сортировка вставками\n");
+        printf("2. Сортировка слиянием\n");
+        printf("0. Выход\n");
+        printf("Выберите действие: ");
 
         choice = ReadChoice();
-
-        if (choice == -1) {
-            printf("Неверный ввод.\n");
-            continue;
-        }
 
         if (choice == 0) {
             break;
         }
 
+        if (choice == -1) {
+            printf("Ошибка: неверный пункт меню.\n");
+            continue;
+        }
+
         printf("Введите последовательность целых чисел через пробел:\n");
 
-        if (ReadSequence(stdin, &Top) == 1) {
+        result = ReadSequence(stdin, &Top);
+
+        if (result == 1) {
             printf("Ошибка ввода последовательности.\n");
             continue;
         }
 
-        original = StackToString(Top);
+        if (result == 2) {
+            printf("Ошибка: переполнение типа int. Число выходит за допустимый диапазон.\n");
+            continue;
+        }
+
+        original = StackToString(&Top);
 
         if (original == NULL) {
             printf("Ошибка выделения памяти.\n");
@@ -255,7 +355,7 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
-        QueryPerformanceCounter(&start_time);
+        start = StartTimer();
 
         if (choice == 1) {
             SortInsertion(&Top);
@@ -263,18 +363,12 @@ int main(int argc, char *argv[]) {
             MergeSort(&Top);
         }
 
-        QueryPerformanceCounter(&end_time);
+        time = StopTimer(start);
 
-        sort_time = (double)(end_time.QuadPart - start_time.QuadPart)
-                    * 1000000.0 / frequency.QuadPart;
-
-        printf("Time: %.6f мкс\n", sort_time);
-
-        sorted = StackToString(Top);
+        sorted = StackToString(&Top);
 
         if (sorted == NULL) {
             printf("Ошибка выделения памяти.\n");
-
             free(original);
 
             while (Pop(&Top, &val) == 1) {
@@ -283,21 +377,22 @@ int main(int argc, char *argv[]) {
             continue;
         }
 
-        printf("\nИсходный ряд: %s\n", original);
-        printf("Отсортированный ряд: %s\n", sorted);
+        printf("\nИсходная последовательность: %s\n", original);
+        printf("Отсортированная последовательность: %s\n", sorted);
+        printf("Время сортировки: %.4f мкс\n", time);
 
         file = fopen("result.txt", "w");
 
         if (file == NULL) {
-            printf("Не удалось создать файл result.txt\n");
+            printf("Не удалось создать result.txt.\n");
         } else {
-            fprintf(file, "Исходный ряд:\n%s\n", original);
-            fprintf(file, "Отсортированный ряд:\n%s\n", sorted);
+            fprintf(file, "Исходная последовательность: %s\n", original);
+            fprintf(file, "Отсортированная последовательность: %s\n", sorted);
 
             if (fclose(file) != 0) {
-                printf("Ошибка при закрытии файла.\n");
+                printf("Ошибка закрытия result.txt.\n");
             } else {
-                printf("Результат сохранен в result.txt\n");
+                printf("Результат сохранён в result.txt.\n");
             }
         }
 
@@ -306,8 +401,9 @@ int main(int argc, char *argv[]) {
 
         while (Pop(&Top, &val) == 1) {
         }
+    }
 
-        
+    while (Pop(&Top, &val) == 1) {
     }
 
     return 0;
