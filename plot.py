@@ -48,7 +48,14 @@ def fit_merge(data):
     model = x * np.log2(x)
     matrix = np.column_stack((model, x, np.ones(len(x))))
 
-    return np.linalg.lstsq(matrix, y, rcond=None)[0]
+    coefficients = np.linalg.lstsq(matrix, y, rcond=None)[0]
+
+    if coefficients[0] < 0:
+        matrix = np.column_stack((model, np.ones(len(x))))
+        a, c = np.linalg.lstsq(matrix, y, rcond=None)[0]
+        coefficients = np.array([a, 0, c])
+
+    return coefficients
 
 
 def insertion_model(x, coefficients):
@@ -179,8 +186,19 @@ def draw_crossing(data):
         label="Merge sort"
     )
 
-    plt.plot(x_line, insertion_y, color="blue", label="Аппроксимация insertion")
-    plt.plot(x_line, merge_y, color="crimson", label="Аппроксимация merge")
+    plt.plot(
+        x_line,
+        insertion_y,
+        color="blue",
+        label="Аппроксимация insertion"
+    )
+
+    plt.plot(
+        x_line,
+        merge_y,
+        color="crimson",
+        label="Аппроксимация merge"
+    )
 
     if len(crossings) > 0:
         i = crossings[0]
@@ -278,6 +296,8 @@ data = read_results()
 
 insertion_coefficients = fit_insertion(data)
 merge_coefficients = fit_merge(data)
+
+print("Коэффициенты Merge Sort:", merge_coefficients)
 
 create_plot(data, insertion_coefficients, "insertion", "insertion.png")
 create_plot(data, merge_coefficients, "merge", "merge.png")
